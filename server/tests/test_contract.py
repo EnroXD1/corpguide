@@ -1,4 +1,5 @@
 import argparse
+from concurrent.futures import ThreadPoolExecutor
 import http.client
 import json
 from pathlib import Path
@@ -40,7 +41,7 @@ class ContractTest(unittest.TestCase):
         self.addCleanup(server.shutdown)
         return server
 
-    def call(self, server, path, *, token=None, body=None, raw=False, identity=None):
+    def call(self, server, path, *, token=None, body=None, raw=False, identity=None, method=None):
         headers = {}
         if not raw:
             headers["X-CorpGuide-Server"] = identity or server.server_id
@@ -50,7 +51,7 @@ class ContractTest(unittest.TestCase):
             headers["Content-Type"] = "application/json; charset=utf-8"
         with_connection = http.client.HTTPSConnection("127.0.0.1", server.server_port, context=self.trust, timeout=5)
         try:
-            with_connection.request("POST" if body is not None else "GET", f"/api/v1/{path}",
+            with_connection.request(method or ("POST" if body is not None else "GET"), f"/api/v1/{path}",
                                     json.dumps(body).encode() if body is not None else None, headers)
             response = with_connection.getresponse()
             return response.status, json.loads(response.read())
@@ -131,6 +132,67 @@ class ContractTest(unittest.TestCase):
         editor = self.login(server, "editor")["token"]
         messages = self.call(server, "feedback", token=editor)[1]["entries"]
         self.assertEqual([m["id"] for m in messages], [accepted["id"]])
+
+    def test_editor_creates_edits_and_synchronizes_employee_cards(self):
+        server = self.serve()
+        token = self.login(server, "editor")["token"]
+        create = dict(key=str(uuid4()), title="Карина Миронова", summary="Специалист поддержки",
+                      departmentId="d-it", phone="+7 (4872) 00-12-07", email="k.mironova@sever.example",
+                      location="Главный офис, кабинет 201", workStatus="WORKING")
+        for role in ("employee", "manager", "admin"):
+            forbidden = self.login(server, role)["token"]
+            with self.subTest(role=role):
+                self.assertEqual(self.call(server, "employees", token=forbidden, body=create)[0], 403)
+                self.assertEqual(self.call(server, "employees/e-orlov", token=forbidden, method="PUT",
+                                           body=create | {"expectedVersion": 1})[0], 403)
+
+        reader = self.login(server)["token"]
+        self.assertEqual(self.call(server, "employees", token=token, body=create | {"phone": "abc"})[0], 422)
+        self.assertEqual(self.call(server, "employees", token=token, body=create | {"departmentId": "e-orlov"})[0], 422)
+        status, created = self.call(server, "employees", token=token, body=create)
+        self.assertEqual(status, 200)
+        id = created["id"]
+        replay = self.call(server, "employees", token=token, body=create)[1]
+        self.assertEqual((replay["id"], replay["version"]), (id, created["version"]))
+        self.assertEqual(self.call(server, "employees", token=token, body=create | {"summary": "Другая должность"})[0], 409)
+
+        update = create | {"key": str(uuid4()), "expectedVersion": created["version"],
+                           "phone": "+7 (4872) 00-12-08", "workStatus": "SICK_LEAVE"}
+        self.assertEqual(self.call(server, "employees/d-it", token=token, body=update, method="PUT")[0], 404)
+        status, changed = self.call(server, f"employees/{id}", token=token, body=update, method="PUT")
+        self.assertEqual(status, 200)
+        self.assertEqual(changed["workStatus"], "SICK_LEAVE")
+        self.assertEqual(self.call(server, f"employees/{id}", token=token, body=update, method="PUT")[1]["version"],
+                         changed["version"])
+        self.assertEqual(self.call(server, f"employees/{id}", token=token, method="PUT",
+                                   body=update | {"key": str(uuid4())})[1]["code"], "OBJECT_CHANGED")
+        search = self.call(server, "search?q=4872001208&kind=EMPLOYEE", token=reader)[1]["entries"]
+        self.assertEqual([item["id"] for item in search], [id])
+        delta = self.call(server, "sync?since=1", token=reader)[1]
+        self.assertEqual(delta["version"], changed["version"])
+        self.assertEqual([(item["id"], item["workStatus"]) for item in delta["changed"]], [(id, "SICK_LEAVE")])
+
+        restarted = self.serve(state=server.config.state)
+        persisted = self.call(restarted, f"objects/{id}", token=reader)[1]
+        self.assertEqual((persisted["phone"], persisted["workStatus"]), (update["phone"], "SICK_LEAVE"))
+        with ThreadPoolExecutor(max_workers=2) as pool:
+            results = list(pool.map(lambda phone: self.call(restarted, f"employees/{id}", token=token,
+                method="PUT", body=update | {"key": str(uuid4()), "expectedVersion": changed["version"], "phone": phone}
+            ), ("1209", "1210")))
+        self.assertEqual(sorted(status for status, _ in results), [200, 409])
+
+    def test_fixture_update_after_mobile_change_preserves_editor_data(self):
+        server = self.serve()
+        token = self.login(server, "editor")["token"]
+        form = dict(key=str(uuid4()), expectedVersion=1, title="Илья Орлов", summary="Инженер",
+                    departmentId="d-it", phone="1211", email="", location="Кабинет 301", workStatus="WORKING")
+        status, saved = self.call(server, "employees/e-orlov", token=token, body=form, method="PUT")
+        self.assertEqual(status, 200)
+        revision_two = self.serve(state=server.config.state, revision=2)
+        delta = self.call(revision_two, f"sync?since={saved['version']}", token=token)[1]
+        self.assertGreater(delta["version"], saved["version"])
+        self.assertEqual(delta["deleted"], ["m-room"])
+        self.assertEqual(self.call(revision_two, "objects/e-orlov", token=token)[1]["location"], "Кабинет 301")
 
     def test_large_catalog_and_filtered_search(self):
         server = self.serve(large=True)

@@ -14,7 +14,8 @@ import time
 from urllib.parse import parse_qs, unquote, urlsplit
 from uuid import UUID, uuid4
 
-from .catalog import Catalog, dataset
+from .catalog import dataset
+from .employee_directory import ApiError, EmployeeDirectory
 
 ACCOUNTS = {
     "employee": dict(userId="u-employee", name="Илья Орлов", departmentId="d-it", roles=["EMPLOYEE"]),
@@ -24,18 +25,13 @@ ACCOUNTS = {
 }
 
 
-class ApiError(Exception):
-    def __init__(self, status, code, message):
-        self.status, self.code, self.message = status, code, message
-
-
 class DemoServer(ThreadingHTTPServer):
     daemon_threads = True
 
     def __init__(self, config):
         super().__init__((config.host, config.port), Request)
         self.config = config
-        self.catalog = Catalog(config.revision, dataset(config.large))
+        self.directory = EmployeeDirectory(dataset(config.large))
         self.salt = secrets.token_bytes(32)
         self.password = self.hash_password(os.getenv("CORPGUIDE_DEMO_PASSWORD", "CorpGuideDemo!"))
         self.drop_feedback = config.drop_feedback_once
@@ -53,8 +49,15 @@ class DemoServer(ThreadingHTTPServer):
                     PRIMARY KEY (user_id, operation)
                 );
             """)
+            self.directory.initialize(db, config.revision)
             db.execute("INSERT OR IGNORE INTO metadata VALUES ('server_id', ?)", (str(uuid4()),))
             self.server_id = db.execute("SELECT value FROM metadata WHERE name='server_id'").fetchone()[0]
+
+    @property
+    def catalog(self):
+        with self.db() as db:
+            db.execute("BEGIN")
+            return self.directory.snapshot(db)
 
     @contextmanager
     def db(self):
@@ -84,6 +87,9 @@ class Request(BaseHTTPRequestHandler):
         self.handle_api()
 
     def do_POST(self):
+        self.handle_api()
+
+    def do_PUT(self):
         self.handle_api()
 
     def handle_api(self):
@@ -161,16 +167,26 @@ class Request(BaseHTTPRequestHandler):
             return server.catalog.search(query, account, offline_until)
         if verb == "GET" and path.startswith("/api/v1/objects/"):
             id = unquote(path.rsplit("/", 1)[-1])
-            item = server.catalog.get(id, account)
+            catalog = server.catalog
+            item = catalog.get(id, account)
             if item is None:
                 raise ApiError(404, "OBJECT_UNAVAILABLE", "Объект недоступен")
-            return server.catalog.wire(item, offline_until)
+            return catalog.wire(item, offline_until)
+        if (verb, path) == ("POST", "/api/v1/employees") or (
+            verb == "PUT" and path.startswith("/api/v1/employees/")
+        ):
+            id = unquote(path.rsplit("/", 1)[-1]) if verb == "PUT" else None
+            payload = self.payload()
+            with server.db() as db:
+                item = server.directory.save(db, account, payload, id)
+            return item | {"offlineUntil": offline_until if item["cacheable"] else 0}
         if verb == "POST" and path == "/api/v1/resolve":
             ids = self.payload()["ids"]
             if not isinstance(ids, list) or len(ids) > 80 or not all(isinstance(id, str) for id in ids):
                 raise ValueError("Invalid object references")
-            return dict(entries=[server.catalog.wire(item, offline_until)
-                                 for id in ids if (item := server.catalog.get(id, account))])
+            catalog = server.catalog
+            return dict(entries=[catalog.wire(item, offline_until)
+                                 for id in ids if (item := catalog.get(id, account))])
         if verb == "POST" and path == "/api/v1/feedback":
             return self.submit_feedback(account)
         if verb == "GET" and path == "/api/v1/feedback":
@@ -221,7 +237,7 @@ class Request(BaseHTTPRequestHandler):
                 if row[:3] != (id, version, text):
                     raise ApiError(409, "OPERATION_CONFLICT", "Ключ уже использован для другого обращения")
                 return dict(id=row[3], status="Новое")
-            item = self.server.catalog.get(id, account)
+            item = self.server.directory.snapshot(db).get(id, account)
             if not item:
                 raise ApiError(404, "OBJECT_UNAVAILABLE", "Запись недоступна для обратной связи")
             if version != item["version"]:
@@ -240,10 +256,11 @@ class Request(BaseHTTPRequestHandler):
             rows = db.execute(
                 "SELECT id, object_id, title, author, text, created FROM feedback ORDER BY created DESC, id LIMIT 200"
             ).fetchall()
+        catalog = self.server.catalog
         return dict(entries=[dict(id=id, objectId=obj, objectTitle=title, author=author,
                                   text=text, createdAt=created, status="Новое")
                              for id, obj, title, author, text, created in rows
-                             if self.server.catalog.get(obj, account)])
+                             if catalog.get(obj, account)])
 
 
 def main():

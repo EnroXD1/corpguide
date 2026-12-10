@@ -79,6 +79,30 @@ class DirectoryRepo(private val db: LocalDatabase, private val auth: AuthService
         return SearchPage(entries, true, false)
     }
 
+    suspend fun employeeForEdit(session: Session, id: String): DirectoryObject {
+        requireEditor(session)
+        val item = auth.authorized(session) { it.open(session, id) }
+        if (item.kind != Kind.EMPLOYEE || item.id != id) {
+            throw ApiFailure("OBJECT_UNAVAILABLE", "Карточка сотрудника недоступна", 404)
+        }
+        return item
+    }
+
+    suspend fun saveEmployee(session: Session, id: String?, version: Long?, key: String, draft: EmployeeDraft): DirectoryObject {
+        requireEditor(session)
+        val item = auth.authorized(session) { it.saveEmployee(session, id, version, key, draft) }
+        if (item.kind != Kind.EMPLOYEE || item.id.isBlank() || (id != null && item.id != id) || item.version <= 0) {
+            throw ApiFailure("INVALID_RESPONSE", "Сервер не подтвердил сохранение карточки")
+        }
+        return item
+    }
+
+    private fun requireEditor(session: Session) {
+        if (Role.EDITOR !in auth.requireActive(session).roles) {
+            throw ApiFailure("ACCESS_DENIED", "Изменять карточки может специалист по контенту", 403)
+        }
+    }
+
     suspend fun favorite(session: Session, id: String, desired: Boolean) {
         val scope = auth.requireActive(session).scope.key
         if (desired) people.addFavorite(Favorite(scope, id, epochNow())) else people.removeFavorite(scope, id)

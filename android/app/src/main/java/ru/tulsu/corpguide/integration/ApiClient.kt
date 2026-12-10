@@ -56,6 +56,14 @@ class ApiClient(private val config: ConnectionConfig) {
 
     suspend fun open(session: Session, id: String) = request("objects/${encoded(id)}", session).toDirectory()
 
+    suspend fun saveEmployee(session: Session, id: String?, version: Long?, key: String, draft: EmployeeDraft): DirectoryObject {
+        val body = JSONObject().put("key", key).put("title", draft.title.trim()).put("summary", draft.summary.trim())
+            .put("departmentId", draft.departmentId).put("phone", draft.phone.trim()).put("email", draft.email.trim())
+            .put("location", draft.location.trim()).put("workStatus", draft.workStatus.name)
+        if (id == null) return request("employees", session, body).toDirectory()
+        return request("employees/${encoded(id)}", session, body.put("expectedVersion", version), method = "PUT").toDirectory()
+    }
+
     suspend fun resolve(session: Session, ids: List<String>) = request("resolve", session,
         JSONObject().put("ids", JSONArray(ids))).getJSONArray("entries").objects().map(JSONObject::toDirectory)
 
@@ -69,7 +77,7 @@ class ApiClient(private val config: ConnectionConfig) {
     }
 
     private suspend fun request(path: String, session: Session? = null, body: JSONObject? = null,
-                                timeout: Int = 2_500): JSONObject = withContext(Dispatchers.IO) {
+                                timeout: Int = 2_500, method: String = "POST"): JSONObject = withContext(Dispatchers.IO) {
         val connection = URI.create("${config.url}/api/v1/$path").toURL().openConnection() as HttpsURLConnection
         try {
             connection.connectTimeout = 2_000
@@ -80,7 +88,7 @@ class ApiClient(private val config: ConnectionConfig) {
             session?.let { connection.setRequestProperty("Authorization", "Bearer ${it.token}") }
             if (body != null) {
                 val data = body.toString().encodeToByteArray()
-                connection.requestMethod = "POST"
+                connection.requestMethod = method
                 connection.doOutput = true
                 connection.setRequestProperty("Content-Type", "application/json; charset=utf-8")
                 connection.setFixedLengthStreamingMode(data.size)
@@ -139,6 +147,7 @@ fun JSONObject.toDirectory(): DirectoryObject = DirectoryObject(
     getString("departmentId"), getString("parentId"), getString("phone"), getString("email"), getString("location"),
     getString("hours"), getString("leaderId"), getString("body"), getString("category"), getString("link"),
     getLong("updatedAt"), getLong("offlineUntil"), getBoolean("cacheable"), optBoolean("active", true),
+    WorkStatus.entries.firstOrNull { it.name == optString("workStatus") } ?: WorkStatus.UNSPECIFIED,
 )
 
 fun DirectoryObject.toJson(): JSONObject = JSONObject().put("id", id).put("version", version).put("kind", kind.name)
@@ -146,3 +155,4 @@ fun DirectoryObject.toJson(): JSONObject = JSONObject().put("id", id).put("versi
     .put("phone", phone).put("email", email).put("location", location).put("hours", hours).put("leaderId", leaderId)
     .put("body", body).put("category", category).put("link", link).put("updatedAt", updatedAt)
     .put("offlineUntil", offlineUntil).put("cacheable", cacheable).put("active", active)
+    .put("workStatus", workStatus.name)

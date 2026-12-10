@@ -1,4 +1,4 @@
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 import re
 import unicodedata
 
@@ -27,7 +27,7 @@ def entry(id, kind, title, summary, **fields):
 def employee(id, name, job, dept, ext, mail, location, active=True):
     return entry(id, "EMPLOYEE", name, job, departmentId=dept,
                  phone=f"+7 (4872) 00-{ext[:2]}-{ext[2:]}",
-                 email=f"{mail}@sever.example", location=location, active=active)
+                 email=f"{mail}@sever.example", location=location, active=active, workStatus="UNSPECIFIED")
 
 
 def material(id, title, category, summary, body, **fields):
@@ -114,14 +114,18 @@ def dataset(large):
 class Catalog:
     revision: int
     original: dict
+    fixture_change: int = 0
+    edited: dict = field(default_factory=dict)
 
     def __post_init__(self):
         self.items = dict(self.original)
-        if self.revision >= 2:
+        if self.fixture_change:
             self.items["e-orlov"] = self.items["e-orlov"] | {
-                "location": "Сервисный центр, кабинет 203", "version": 2, "updatedAt": PUBLISHED + 86400
+                "location": "Сервисный центр, кабинет 203", "version": self.fixture_change,
+                "updatedAt": PUBLISHED + 86400
             }
             self.items.pop("m-room", None)
+        self.items.update(self.edited)
 
     def visible(self, item, account):
         return item["id"] != "m-review" or bool({"EDITOR", "ADMIN"} & set(account["roles"]))
@@ -139,7 +143,7 @@ class Catalog:
         changed = list(allowed.values()) if full else [
             item for item in allowed.values() if item["version"] > base
         ]
-        deleted = list(self.original.keys() - self.items.keys()) if 0 < base < self.revision and not full else []
+        deleted = ["m-room"] if 0 < base < self.fixture_change and not full else []
         return dict(baseVersion=base, version=self.revision, full=full,
                     changed=[self.wire(item, expires) for item in changed if item["cacheable"]],
                     deleted=sorted(deleted), significant=bool(base and (changed or deleted)))

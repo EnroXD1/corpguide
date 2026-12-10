@@ -30,6 +30,25 @@ enum class Kind(val title: String) {
     LOCATION("Локации")
 }
 
+enum class WorkStatus(val title: String) {
+    UNSPECIFIED("Не указан"), WORKING("На работе"), SICK_LEAVE("На больничном"),
+    VACATION("В отпуске"), OFFLINE("Не в сети")
+}
+
+data class EmployeeDraft(
+    val title: String = "",
+    val summary: String = "",
+    val departmentId: String = "",
+    val phone: String = "",
+    val email: String = "",
+    val location: String = "",
+    val workStatus: WorkStatus = WorkStatus.UNSPECIFIED,
+) {
+    constructor(item: DirectoryObject) : this(
+        item.title, item.summary, item.departmentId, item.phone, item.email, item.location, item.workStatus
+    )
+}
+
 data class DirectoryObject(
     val id: String,
     val version: Long,
@@ -50,6 +69,7 @@ data class DirectoryObject(
     val offlineUntil: Long,
     val cacheable: Boolean,
     val active: Boolean = true,
+    val workStatus: WorkStatus = WorkStatus.UNSPECIFIED,
 ) {
     val searchText: String get() = searchable(
         listOf(title, summary, phone, phone.filter(Char::isDigit), email, location, body, category).joinToString(" ")

@@ -29,7 +29,7 @@ import ru.tulsu.corpguide.domain.*
 
 @Composable
 internal fun DirectorySearch(services: AppServices, session: Session, route: Route.Find, online: Boolean,
-                             sync: SyncState, retry: Int, open: (String) -> Unit) {
+                             sync: SyncState, retry: Int, addEmployee: ((String) -> Unit)?, open: (String) -> Unit) {
     var text by rememberSaveable { mutableStateOf(route.query.text) }
     var selected by rememberSaveable { mutableStateOf(route.query.kind?.name.orEmpty()) }
     var category by rememberSaveable { mutableStateOf(route.query.category) }
@@ -82,6 +82,14 @@ internal fun DirectorySearch(services: AppServices, session: Session, route: Rou
         if (kind == Kind.EMPLOYEE && route.query.department.isBlank()) {
             FilterChip(department.isNotBlank(), { filtering = true },
                 { Text(if (department.isBlank()) "Подразделение" else deptName) })
+        }
+        if (kind == Kind.EMPLOYEE && addEmployee != null) {
+            OutlinedButton(onClick = { addEmployee(query.department) }, enabled = online && !offline,
+                modifier = Modifier.fillMaxWidth()) {
+                Icon(Icons.Default.Add, null)
+                Spacer(Modifier.width(6.dp))
+                Text("Добавить сотрудника")
+            }
         }
         if (offline || !online) {
             DotLabel("Офлайн · ${displayDate(sync.lastSuccess)}", true)
@@ -166,6 +174,8 @@ private fun ExpireList(offline: Boolean, entries: List<DirectoryObject>, expire:
 @Composable
 private fun EntryRow(item: DirectoryObject, open: () -> Unit) = ActionRow(item.title,
     if (item.kind == Kind.MATERIAL) listOf(item.category, item.summary).filter(String::isNotBlank).joinToString(" · ")
+    else if (item.kind == Kind.EMPLOYEE && item.workStatus != WorkStatus.UNSPECIFIED)
+        listOf(item.summary, item.workStatus.title).joinToString(" · ")
     else item.summary, kindIcon(item.kind), open, kindColor(item.kind))
 
 @Composable
@@ -213,9 +223,20 @@ internal fun DetailScreen(services: AppServices, session: Session, id: String, o
                 Text(item.title, style = serif.copy(fontSize = 31.sp, lineHeight = 35.sp))
                 if (item.summary.isNotBlank()) Text(item.summary, color = Subtle)
                 if (item.kind == Kind.EMPLOYEE && !item.active) DotLabel("Неактивный сотрудник", warning = true)
+                if (item.kind == Kind.EMPLOYEE && item.workStatus != WorkStatus.UNSPECIFIED) {
+                    DotLabel(item.workStatus.title, warning = item.workStatus != WorkStatus.WORKING)
+                }
             }
         }
         if (isOffline) Notice("Офлайн-копия", "Синхронизация · ${displayDate(view?.cacheAt ?: 0)}")
+        if (item.kind == Kind.EMPLOYEE && Role.EDITOR in session.roles) {
+            OutlinedButton(onClick = { navigate(Route.EmployeeEditor(item.id)) }, enabled = online && !isOffline,
+                modifier = Modifier.fillMaxWidth()) {
+                Icon(Icons.Default.Edit, null)
+                Spacer(Modifier.width(6.dp))
+                Text("Редактировать карточку")
+            }
+        }
         if (item.phone.isNotBlank()) ActionRow("Телефон", item.phone, Icons.Default.Phone,
             { dial("tel", item.phone.filter { it.isDigit() || it == '+' }, Intent.ACTION_DIAL) })
         if (item.email.isNotBlank()) ActionRow("Электронная почта", item.email, Icons.Default.Email,
