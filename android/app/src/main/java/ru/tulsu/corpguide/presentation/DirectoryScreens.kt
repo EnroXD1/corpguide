@@ -212,6 +212,7 @@ internal fun DetailScreen(services: AppServices, session: Session, id: String, o
                 Text(item.category.ifBlank { item.kind.title }, style = MaterialTheme.typography.labelLarge, color = Green)
                 Text(item.title, style = serif.copy(fontSize = 31.sp, lineHeight = 35.sp))
                 if (item.summary.isNotBlank()) Text(item.summary, color = Subtle)
+                if (item.kind == Kind.EMPLOYEE && !item.active) DotLabel("Неактивный сотрудник", warning = true)
             }
         }
         if (isOffline) Notice("Офлайн-копия", "Синхронизация · ${displayDate(view?.cacheAt ?: 0)}")

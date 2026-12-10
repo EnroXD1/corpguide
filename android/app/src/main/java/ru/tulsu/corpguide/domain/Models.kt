@@ -49,6 +49,7 @@ data class DirectoryObject(
     val updatedAt: Long,
     val offlineUntil: Long,
     val cacheable: Boolean,
+    val active: Boolean = true,
 ) {
     val searchText: String get() = searchable(
         listOf(title, summary, phone, phone.filter(Char::isDigit), email, location, body, category).joinToString(" ")

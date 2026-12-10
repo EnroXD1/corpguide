@@ -24,10 +24,10 @@ def entry(id, kind, title, summary, **fields):
     ) | fields
 
 
-def employee(id, name, job, dept, ext, mail, location):
+def employee(id, name, job, dept, ext, mail, location, active=True):
     return entry(id, "EMPLOYEE", name, job, departmentId=dept,
                  phone=f"+7 (4872) 00-{ext[:2]}-{ext[2:]}",
-                 email=f"{mail}@sever.example", location=location)
+                 email=f"{mail}@sever.example", location=location, active=active)
 
 
 def material(id, title, category, summary, body, **fields):
@@ -51,7 +51,8 @@ def dataset(large):
               leaderId="e-sokolov", location="Главный офис, кабинет 103"),
         employee("e-kuznetsova", "Анна Кузнецова", "Руководитель ИТ и сервисов", "d-it", "1201", "a.kuznetsova", "Главный офис, кабинет 214"),
         employee("e-orlov", "Илья Орлов", "Инженер технической поддержки", "d-it", "1202", "i.orlov", "Главный офис, кабинет 215"),
-        employee("e-andreeva", "Мария Андреева", "Аналитик внутренних сервисов", "d-it", "1203", "m.andreeva", "Главный офис, кабинет 215"),
+        employee("e-andreeva", "Мария Андреева", "Аналитик внутренних сервисов", "d-it", "1203",
+                 "m.andreeva", "Главный офис, кабинет 215", active=False),
         employee("e-volkova", "Елена Волкова", "Руководитель команды адаптации", "d-hr", "1301", "e.volkova", "Главный офис, кабинет 108"),
         employee("e-smirnova", "Софья Смирнова", "Специалист по контенту", "d-hr", "1302", "s.smirnova", "Главный офис, кабинет 109"),
         employee("e-sokolov", "Михаил Соколов", "Руководитель операционного отдела", "d-ops", "1401", "m.sokolov", "Главный офис, кабинет 103"),

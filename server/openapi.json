@@ -1008,6 +1008,11 @@
           },
           "cacheable": {
             "type": "boolean"
+          },
+          "active": {
+            "type": "boolean",
+            "description": "Признак активности сотрудника. При отсутствии считается действующим.",
+            "default": true
           }
         },
         "required": [

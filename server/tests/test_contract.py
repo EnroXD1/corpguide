@@ -83,6 +83,7 @@ class ContractTest(unittest.TestCase):
         editor = self.login(server, "editor")["token"]
         self.assertEqual(self.call(server, "objects/m-review", token=basic)[0], 404)
         self.assertEqual(self.call(server, "objects/m-review", token=editor)[0], 200)
+        self.assertIs(self.call(server, "objects/e-andreeva", token=basic)[1]["active"], False)
         self.assertEqual(self.call(server, "feedback", token=basic)[0], 403)
         self.assertEqual(self.call(server, "feedback", token=editor), (200, {"entries": []}))
         _, snapshot = self.call(server, "sync", token=editor)

@@ -71,11 +71,11 @@ internal fun SectionTitle(title: String, modifier: Modifier = Modifier) {
 }
 
 @Composable
-internal fun DotLabel(text: String, offline: Boolean = false, dark: Boolean = false) {
-    Surface(shape = CircleShape, color = if (dark) Color(0xFF25534C) else if (offline) Gold else Mint,
+internal fun DotLabel(text: String, warning: Boolean = false, dark: Boolean = false) {
+    Surface(shape = CircleShape, color = if (dark) Color(0xFF25534C) else if (warning) Gold else Mint,
         contentColor = if (dark) Color(0xFFE4F5E9) else Deep) {
         Row(Modifier.padding(horizontal = 11.dp, vertical = 7.dp), verticalAlignment = Alignment.CenterVertically) {
-            Box(Modifier.size(7.dp).background(if (offline) Color(0xFFA16824) else Color(0xFF45946E), CircleShape))
+            Box(Modifier.size(7.dp).background(if (warning) Color(0xFFA16824) else Color(0xFF45946E), CircleShape))
             Spacer(Modifier.width(6.dp))
             Text(text, style = MaterialTheme.typography.labelMedium)
         }

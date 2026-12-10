@@ -138,11 +138,11 @@ fun JSONObject.toDirectory(): DirectoryObject = DirectoryObject(
     getString("id"), getLong("version"), Kind.valueOf(getString("kind")), getString("title"), getString("summary"),
     getString("departmentId"), getString("parentId"), getString("phone"), getString("email"), getString("location"),
     getString("hours"), getString("leaderId"), getString("body"), getString("category"), getString("link"),
-    getLong("updatedAt"), getLong("offlineUntil"), getBoolean("cacheable"),
+    getLong("updatedAt"), getLong("offlineUntil"), getBoolean("cacheable"), optBoolean("active", true),
 )
 
 fun DirectoryObject.toJson(): JSONObject = JSONObject().put("id", id).put("version", version).put("kind", kind.name)
     .put("title", title).put("summary", summary).put("departmentId", departmentId).put("parentId", parentId)
     .put("phone", phone).put("email", email).put("location", location).put("hours", hours).put("leaderId", leaderId)
     .put("body", body).put("category", category).put("link", link).put("updatedAt", updatedAt)
-    .put("offlineUntil", offlineUntil).put("cacheable", cacheable)
+    .put("offlineUntil", offlineUntil).put("cacheable", cacheable).put("active", active)
