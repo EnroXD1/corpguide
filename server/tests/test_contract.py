@@ -25,11 +25,7 @@ class ContractTest(unittest.TestCase):
                        stdout=subprocess.DEVNULL)
         cls.trust = ssl.create_default_context(cafile=str(cls.tls / "CorpGuide-CA.crt"))
 
-    def setUp(self):
-        self.counter = 0
-
     def serve(self, state=None, **options):
-        self.counter += 1
         config = dict(host="127.0.0.1", port=0, state=state or self.root / f"{uuid4()}.db",
                       large=False, revision=1, session_seconds=3600, offline_seconds=300,
                       drop_feedback_once=False, invalid_delta=False)
