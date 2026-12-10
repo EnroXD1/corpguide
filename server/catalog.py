@@ -119,13 +119,14 @@ class Catalog:
 
     def __post_init__(self):
         self.items = dict(self.original)
-        if self.fixture_change:
-            self.items["e-orlov"] = self.items["e-orlov"] | {
-                "location": "Сервисный центр, кабинет 203", "version": self.fixture_change,
-                "updatedAt": PUBLISHED + 86400
-            }
-            self.items.pop("m-room", None)
         self.items.update(self.edited)
+        if self.fixture_change:
+            if "e-orlov" not in self.edited:
+                self.items["e-orlov"] = self.items["e-orlov"] | {
+                    "location": "Сервисный центр, кабинет 203", "version": self.fixture_change,
+                    "updatedAt": PUBLISHED + 86400
+                }
+            self.items.pop("m-room", None)
 
     def visible(self, item, account):
         return item["id"] != "m-review" or bool({"EDITOR", "ADMIN"} & set(account["roles"]))

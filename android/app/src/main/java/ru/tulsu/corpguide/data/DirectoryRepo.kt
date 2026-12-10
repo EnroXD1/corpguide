@@ -79,19 +79,20 @@ class DirectoryRepo(private val db: LocalDatabase, private val auth: AuthService
         return SearchPage(entries, true, false)
     }
 
-    suspend fun employeeForEdit(session: Session, id: String): DirectoryObject {
+    suspend fun cardForEdit(session: Session, id: String): DirectoryObject {
         requireEditor(session)
         val item = auth.authorized(session) { it.open(session, id) }
-        if (item.kind != Kind.EMPLOYEE || item.id != id) {
-            throw ApiFailure("OBJECT_UNAVAILABLE", "Карточка сотрудника недоступна", 404)
+        if (!item.editable || item.id != id) {
+            throw ApiFailure("OBJECT_UNAVAILABLE", "Карточка недоступна для редактирования", 404)
         }
         return item
     }
 
-    suspend fun saveEmployee(session: Session, id: String?, version: Long?, key: String, draft: EmployeeDraft): DirectoryObject {
+    suspend fun saveCard(session: Session, id: String?, version: Long?, key: String,
+                         kind: Kind, draft: CardDraft): DirectoryObject {
         requireEditor(session)
-        val item = auth.authorized(session) { it.saveEmployee(session, id, version, key, draft) }
-        if (item.kind != Kind.EMPLOYEE || item.id.isBlank() || (id != null && item.id != id) || item.version <= 0) {
+        val item = auth.authorized(session) { it.saveCard(session, id, version, key, kind, draft) }
+        if (!item.editable || item.kind != kind || item.id.isBlank() || (id != null && item.id != id) || item.version <= 0) {
             throw ApiFailure("INVALID_RESPONSE", "Сервер не подтвердил сохранение карточки")
         }
         return item

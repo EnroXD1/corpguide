@@ -194,6 +194,77 @@ class ContractTest(unittest.TestCase):
         self.assertEqual(delta["deleted"], ["m-room"])
         self.assertEqual(self.call(revision_two, "objects/e-orlov", token=token)[1]["location"], "Кабинет 301")
 
+    def test_editor_updates_reference_cards_and_changes_are_synchronized(self):
+        server = self.serve()
+        editor = self.login(server, "editor")["token"]
+        readers = [self.login(server, role)["token"] for role in ("employee", "manager", "admin")]
+        fixtures = {
+            "d-it": ("DEPARTMENT", "ИТ-поддержка", {"location": "Кабинет 302",
+                                                      "parentId": "d-company", "leaderId": "e-orlov"}),
+            "m-helpdesk": ("MATERIAL", "Новый сервис поддержки", {"departmentId": "d-ops",
+                                                               "link": "https://support.sever.example/portal"}),
+            "l-office": ("LOCATION", "Офис на Справочной", {"location": "Справочная улица, 6",
+                                                         "hours": "Пн–пт, 10:00–19:00", "leaderId": "e-orlov"}),
+        }
+        for id, (kind, title, fields) in fixtures.items():
+            with self.subTest(id=id):
+                route = f"objects/{id}"
+                form = dict(key=str(uuid4()), expectedVersion=1, title=title, summary="Тест редактирования",
+                            phone="+7 (4872) 00-14-19", email="help@sever.example", body="Описание\nВторой абзац") | fields
+                for reader in readers:
+                    self.assertEqual(self.call(server, route, token=reader, method="PUT", body=form)[0], 403)
+                status, saved = self.call(server, route, token=editor, method="PUT", body=form)
+                self.assertEqual(status, 200)
+                self.assertEqual((saved["id"], saved["kind"], saved["title"]), (id, kind, title))
+                self.assertEqual(saved["body"], form["body"])
+                self.assertEqual({key: saved[key] for key in fields}, fields)
+                replay = self.call(server, route, token=editor, method="PUT", body=form)[1]
+                self.assertEqual(replay["version"], saved["version"])
+                stale = self.call(server, route, token=editor, method="PUT", body=form | {"key": str(uuid4())})
+                self.assertEqual((stale[0], stale[1]["code"]), (409, "OBJECT_CHANGED"))
+                self.assertEqual(self.call(server, route, token=readers[0])[1]["title"], title)
+
+        restarted = self.serve(state=server.config.state)
+        changed = self.call(restarted, "sync?since=1", token=readers[0])[1]["changed"]
+        self.assertEqual({entry["id"]: entry["title"] for entry in changed},
+                         {id: data[1] for id, data in fixtures.items()})
+        self.assertEqual(self.call(restarted, "objects/m-helpdesk", token=readers[0])[1]["category"], "Сервисы")
+
+    def test_rejects_incompatible_cards_references_and_service_links(self):
+        server = self.serve()
+        token = self.login(server, "editor")["token"]
+        common = dict(expectedVersion=1, title="Карточка", summary="", phone="", email="", body="")
+        for id, fields, code in (
+            ("m-first-day", {}, 404),
+            ("e-orlov", {}, 404),
+            ("d-company", {"location": "", "parentId": "d-it", "leaderId": ""}, 422),
+            ("l-office", {"location": "Адрес", "hours": "", "leaderId": "d-it"}, 422),
+            ("m-helpdesk", {"departmentId": "", "link": "http://support.sever.example"}, 422),
+        ):
+            with self.subTest(id=id):
+                response = self.call(server, f"objects/{id}", token=token, method="PUT",
+                                     body=common | fields | {"key": str(uuid4())})
+                self.assertEqual(response[0], code)
+        sync = self.call(server, "sync?since=1", token=token)[1]
+        self.assertEqual((sync["version"], sync["changed"]), (1, []))
+        status, card = self.call(server, "objects/m-helpdesk", token=token, method="PUT",
+                                 body=common | {"key": str(uuid4()), "departmentId": "",
+                                                "link": "HTTPS://support.sever.example"})
+        self.assertEqual((status, card["link"]), (200, "https://support.sever.example"))
+
+    def test_fixture_deletion_still_applies_to_an_edited_service(self):
+        server = self.serve()
+        token = self.login(server, "editor")["token"]
+        form = dict(key=str(uuid4()), expectedVersion=1, title="Бронирование комнаты", summary="", phone="",
+                    email="", body="", departmentId="d-ops", link="")
+        status, saved = self.call(server, "objects/m-room", token=token, method="PUT", body=form)
+        self.assertEqual(status, 200)
+        restarted = self.serve(state=server.config.state, revision=2)
+        delta = self.call(restarted, f"sync?since={saved['version']}", token=token)[1]
+        self.assertEqual(delta["deleted"], ["m-room"])
+        self.assertNotIn("m-room", [item["id"] for item in delta["changed"]])
+        self.assertEqual(self.call(restarted, "objects/m-room", token=token)[0], 404)
+
     def test_large_catalog_and_filtered_search(self):
         server = self.serve(large=True)
         token = self.login(server)["token"]

@@ -571,6 +571,130 @@
             }
           }
         }
+      },
+      "put": {
+        "summary": "Изменить подразделение, сервис или локацию",
+        "security": [
+          {
+            "Bearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/Server"
+          },
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "oneOf": [
+                  {
+                    "$ref": "#/components/schemas/DepartmentUpdate"
+                  },
+                  {
+                    "$ref": "#/components/schemas/ServiceUpdate"
+                  },
+                  {
+                    "$ref": "#/components/schemas/LocationUpdate"
+                  }
+                ]
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Сохранённая карточка",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DirectoryObject"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Некорректный запрос",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Требуется действующая сессия",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Требуется роль специалиста по контенту",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Карточка недоступна для редактирования",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Конфликт версии, ключа или адреса сервера",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Некорректные данные карточки",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Хранилище недоступно",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        },
+        "description": "Редактирование доступно специалисту по контенту. Схему полей определяет текущий тип карточки. Из материалов разрешены записи категории «Сервисы»."
       }
     },
     "/resolve": {
@@ -1503,6 +1627,134 @@
             },
             "required": [
               "expectedVersion"
+            ]
+          }
+        ]
+      },
+      "ReferenceWrite": {
+        "type": "object",
+        "properties": {
+          "key": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "expectedVersion": {
+            "type": "integer",
+            "format": "int64",
+            "minimum": 1
+          },
+          "title": {
+            "type": "string",
+            "maxLength": 120,
+            "minLength": 1
+          },
+          "summary": {
+            "type": "string",
+            "maxLength": 250
+          },
+          "phone": {
+            "type": "string",
+            "maxLength": 40
+          },
+          "email": {
+            "type": "string",
+            "maxLength": 120
+          },
+          "body": {
+            "type": "string",
+            "maxLength": 3000
+          }
+        },
+        "required": [
+          "key",
+          "expectedVersion",
+          "title",
+          "summary",
+          "phone",
+          "email",
+          "body"
+        ]
+      },
+      "DepartmentUpdate": {
+        "allOf": [
+          {
+            "$ref": "#/components/schemas/ReferenceWrite"
+          },
+          {
+            "type": "object",
+            "properties": {
+              "location": {
+                "type": "string",
+                "maxLength": 160
+              },
+              "parentId": {
+                "type": "string",
+                "maxLength": 100
+              },
+              "leaderId": {
+                "type": "string",
+                "maxLength": 100
+              }
+            },
+            "required": [
+              "location",
+              "parentId",
+              "leaderId"
+            ]
+          }
+        ]
+      },
+      "ServiceUpdate": {
+        "allOf": [
+          {
+            "$ref": "#/components/schemas/ReferenceWrite"
+          },
+          {
+            "type": "object",
+            "properties": {
+              "departmentId": {
+                "type": "string",
+                "maxLength": 100
+              },
+              "link": {
+                "type": "string",
+                "maxLength": 500,
+                "pattern": "^(?:$|https://[^\\s]+$)"
+              }
+            },
+            "required": [
+              "departmentId",
+              "link"
+            ]
+          }
+        ]
+      },
+      "LocationUpdate": {
+        "allOf": [
+          {
+            "$ref": "#/components/schemas/ReferenceWrite"
+          },
+          {
+            "type": "object",
+            "properties": {
+              "location": {
+                "type": "string",
+                "maxLength": 160,
+                "minLength": 1
+              },
+              "hours": {
+                "type": "string",
+                "maxLength": 120
+              },
+              "leaderId": {
+                "type": "string",
+                "maxLength": 100
+              }
+            },
+            "required": [
+              "location",
+              "hours",
+              "leaderId"
             ]
           }
         ]

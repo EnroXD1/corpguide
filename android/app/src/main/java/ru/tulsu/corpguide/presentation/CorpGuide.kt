@@ -44,7 +44,7 @@ internal sealed interface Route {
     data object Inbox : Route
     data object Admin : Route
     data class Detail(val id: String) : Route
-    data class EmployeeEditor(val id: String? = null, val departmentId: String = "") : Route
+    data class CardEditor(val id: String? = null, val departmentId: String = "") : Route
     data class Report(val value: FeedbackDraft) : Route
     data class Message(val id: String) : Route
 }
@@ -168,7 +168,7 @@ private fun Workspace(services: AppServices, session: Session) {
     }
     fun say(message: String) { scope.launch { snackbar.showSnackbar(message) } }
 
-    val screenHandlesBack = route is Route.Report || route is Route.EmployeeEditor
+    val screenHandlesBack = route is Route.Report || route is Route.CardEditor
     BackHandler(routes.size > 1 && !screenHandlesBack) { back() }
     val topLevel = route in listOf(Route.Home, Route.Favorites, Route.Profile) || route is Route.Find && routes.size == 2
     Scaffold(containerColor = Paper, snackbarHost = { SnackbarHost(snackbar) },
@@ -213,19 +213,19 @@ private fun Workspace(services: AppServices, session: Session) {
                     }
                     is Route.Find -> DirectorySearch(services, session, route, online, sync, retry,
                         addEmployee = if (Role.EDITOR in session.roles) {
-                            { department -> open(Route.EmployeeEditor(departmentId = department)) }
+                            { department -> open(Route.CardEditor(departmentId = department)) }
                         } else null) { open(Route.Detail(it)) }
                     Route.Favorites, Route.History -> PersonalList(services, session, route == Route.Favorites,
                         online, sync, retry) { open(Route.Detail(it)) }
                     is Route.Detail -> DetailScreen(services, session, route.id, online, sync, retry,
                         navigate = { open(it) }, message = ::say)
-                    is Route.EmployeeEditor -> EmployeeEditor(services, session, route, online, { back() }) { employee ->
+                    is Route.CardEditor -> CardEditor(services, session, route, online, { back() }) { card ->
                         back()
-                        if (route.id == null) open(Route.Detail(employee.id))
+                        if (route.id == null) open(Route.Detail(card.id))
                         retry++
                         say("Карточка сохранена")
                         scope.launch {
-                            try { services.synchronize(session, Kind.EMPLOYEE) }
+                            try { services.synchronize(session, card.kind) }
                             catch (_: ApiFailure) { say("Карточка сохранена на сервере. Локальная копия ожидает синхронизации") }
                         }
                     }
@@ -251,7 +251,7 @@ private fun routeTitle(route: Route): String = when (route) {
     Route.Inbox -> "Входящие сообщения"
     Route.Admin -> "Диагностика"
     is Route.Detail -> "Карточка справочника"
-    is Route.EmployeeEditor -> if (route.id == null) "Новый сотрудник" else "Редактирование карточки"
+    is Route.CardEditor -> if (route.id == null) "Новый сотрудник" else "Редактирование карточки"
     is Route.Report -> "Сообщить об ошибке"
     is Route.Message -> "Обращение"
 }

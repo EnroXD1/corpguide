@@ -30,12 +30,14 @@ enum class Kind(val title: String) {
     LOCATION("Локации")
 }
 
+const val SERVICES_CATEGORY = "Сервисы"
+
 enum class WorkStatus(val title: String) {
     UNSPECIFIED("Не указан"), WORKING("На работе"), SICK_LEAVE("На больничном"),
     VACATION("В отпуске"), OFFLINE("Не в сети")
 }
 
-data class EmployeeDraft(
+data class CardDraft(
     val title: String = "",
     val summary: String = "",
     val departmentId: String = "",
@@ -43,9 +45,15 @@ data class EmployeeDraft(
     val email: String = "",
     val location: String = "",
     val workStatus: WorkStatus = WorkStatus.UNSPECIFIED,
+    val body: String = "",
+    val parentId: String = "",
+    val leaderId: String = "",
+    val hours: String = "",
+    val link: String = "",
 ) {
     constructor(item: DirectoryObject) : this(
-        item.title, item.summary, item.departmentId, item.phone, item.email, item.location, item.workStatus
+        item.title, item.summary, item.departmentId, item.phone, item.email, item.location, item.workStatus,
+        item.body, item.parentId, item.leaderId, item.hours, item.link
     )
 }
 
@@ -71,6 +79,8 @@ data class DirectoryObject(
     val active: Boolean = true,
     val workStatus: WorkStatus = WorkStatus.UNSPECIFIED,
 ) {
+    val editable: Boolean get() = kind != Kind.MATERIAL || category == SERVICES_CATEGORY
+
     val searchText: String get() = searchable(
         listOf(title, summary, phone, phone.filter(Char::isDigit), email, location, body, category).joinToString(" ")
     )

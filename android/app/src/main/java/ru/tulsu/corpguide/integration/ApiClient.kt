@@ -56,12 +56,23 @@ class ApiClient(private val config: ConnectionConfig) {
 
     suspend fun open(session: Session, id: String) = request("objects/${encoded(id)}", session).toDirectory()
 
-    suspend fun saveEmployee(session: Session, id: String?, version: Long?, key: String, draft: EmployeeDraft): DirectoryObject {
+    suspend fun saveCard(session: Session, id: String?, version: Long?, key: String,
+                         kind: Kind, draft: CardDraft): DirectoryObject {
         val body = JSONObject().put("key", key).put("title", draft.title.trim()).put("summary", draft.summary.trim())
-            .put("departmentId", draft.departmentId).put("phone", draft.phone.trim()).put("email", draft.email.trim())
-            .put("location", draft.location.trim()).put("workStatus", draft.workStatus.name)
-        if (id == null) return request("employees", session, body).toDirectory()
-        return request("employees/${encoded(id)}", session, body.put("expectedVersion", version), method = "PUT").toDirectory()
+            .put("phone", draft.phone.trim()).put("email", draft.email.trim())
+        if (kind != Kind.EMPLOYEE) body.put("body", draft.body.trim())
+        when (kind) {
+            Kind.EMPLOYEE -> body.put("departmentId", draft.departmentId)
+                .put("location", draft.location.trim()).put("workStatus", draft.workStatus.name)
+            Kind.DEPARTMENT -> body.put("location", draft.location.trim())
+                .put("parentId", draft.parentId).put("leaderId", draft.leaderId)
+            Kind.LOCATION -> body.put("location", draft.location.trim())
+                .put("hours", draft.hours.trim()).put("leaderId", draft.leaderId)
+            Kind.MATERIAL -> body.put("departmentId", draft.departmentId).put("link", draft.link.trim())
+        }
+        val resource = if (kind == Kind.EMPLOYEE) "employees" else "objects"
+        if (id == null) return request(resource, session, body).toDirectory()
+        return request("$resource/${encoded(id)}", session, body.put("expectedVersion", version), method = "PUT").toDirectory()
     }
 
     suspend fun resolve(session: Session, ids: List<String>) = request("resolve", session,

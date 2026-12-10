@@ -15,7 +15,7 @@ from urllib.parse import parse_qs, unquote, urlsplit
 from uuid import UUID, uuid4
 
 from .catalog import dataset
-from .employee_directory import ApiError, EmployeeDirectory
+from .directory_store import ApiError, DirectoryStore
 
 ACCOUNTS = {
     "employee": dict(userId="u-employee", name="Илья Орлов", departmentId="d-it", roles=["EMPLOYEE"]),
@@ -31,7 +31,7 @@ class DemoServer(ThreadingHTTPServer):
     def __init__(self, config):
         super().__init__((config.host, config.port), Request)
         self.config = config
-        self.directory = EmployeeDirectory(dataset(config.large))
+        self.directory = DirectoryStore(dataset(config.large))
         self.salt = secrets.token_bytes(32)
         self.password = self.hash_password(os.getenv("CORPGUIDE_DEMO_PASSWORD", "CorpGuideDemo!"))
         self.drop_feedback = config.drop_feedback_once
@@ -122,9 +122,9 @@ class Request(BaseHTTPRequestHandler):
         self.end_headers()
         self.wfile.write(data)
 
-    def payload(self):
+    def payload(self, limit=8192):
         length = int(self.headers.get("Content-Length", 0))
-        if not 0 < length <= 8192:
+        if not 0 < length <= limit:
             raise ValueError("Invalid request length")
         values = json.loads(self.rfile.read(length))
         if not isinstance(values, dict):
@@ -172,13 +172,14 @@ class Request(BaseHTTPRequestHandler):
             if item is None:
                 raise ApiError(404, "OBJECT_UNAVAILABLE", "Объект недоступен")
             return catalog.wire(item, offline_until)
-        if (verb, path) == ("POST", "/api/v1/employees") or (
-            verb == "PUT" and path.startswith("/api/v1/employees/")
-        ):
+        employee_write = (verb, path) == ("POST", "/api/v1/employees") or (
+            verb == "PUT" and path.startswith("/api/v1/employees/"))
+        reference_write = verb == "PUT" and path.startswith("/api/v1/objects/")
+        if employee_write or reference_write:
             id = unquote(path.rsplit("/", 1)[-1]) if verb == "PUT" else None
-            payload = self.payload()
+            payload = self.payload(limit=65_536) if reference_write else self.payload()
             with server.db() as db:
-                item = server.directory.save(db, account, payload, id)
+                item = server.directory.save(db, account, payload, id, employee=employee_write)
             return item | {"offlineUntil": offline_until if item["cacheable"] else 0}
         if verb == "POST" and path == "/api/v1/resolve":
             ids = self.payload()["ids"]

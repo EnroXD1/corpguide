@@ -75,7 +75,7 @@ internal fun DirectorySearch(services: AppServices, session: Session, route: Rou
             }
         }
         if (kind == Kind.MATERIAL) Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(7.dp)) {
-            listOf("Памятки", "Регламенты", "Инструкции", "Документы", "Сервисы").forEach { label ->
+            listOf("Памятки", "Регламенты", "Инструкции", "Документы", SERVICES_CATEGORY).forEach { label ->
                 FilterChip(category == label, { category = if (category == label) "" else label }, { Text(label) })
             }
         }
@@ -229,8 +229,8 @@ internal fun DetailScreen(services: AppServices, session: Session, id: String, o
             }
         }
         if (isOffline) Notice("Офлайн-копия", "Синхронизация · ${displayDate(view?.cacheAt ?: 0)}")
-        if (item.kind == Kind.EMPLOYEE && Role.EDITOR in session.roles) {
-            OutlinedButton(onClick = { navigate(Route.EmployeeEditor(item.id)) }, enabled = online && !isOffline,
+        if (item.editable && Role.EDITOR in session.roles) {
+            OutlinedButton(onClick = { navigate(Route.CardEditor(item.id)) }, enabled = online && !isOffline,
                 modifier = Modifier.fillMaxWidth()) {
                 Icon(Icons.Default.Edit, null)
                 Spacer(Modifier.width(6.dp))
@@ -241,7 +241,7 @@ internal fun DetailScreen(services: AppServices, session: Session, id: String, o
             { dial("tel", item.phone.filter { it.isDigit() || it == '+' }, Intent.ACTION_DIAL) })
         if (item.email.isNotBlank()) ActionRow("Электронная почта", item.email, Icons.Default.Email,
             { dial("mailto", item.email, Intent.ACTION_SENDTO) })
-        if (item.location.isNotBlank()) Fact("Рабочая локация", item.location)
+        if (item.location.isNotBlank()) Fact(if (item.kind == Kind.LOCATION) "Адрес" else "Рабочая локация", item.location)
         if (item.hours.isNotBlank()) Fact("Часы работы", item.hours)
         if (item.departmentId.isNotBlank()) Related(services, session, item.departmentId, "Подразделение", navigate)
         if (item.parentId.isNotBlank()) Related(services, session, item.parentId, "Вышестоящее подразделение", navigate)
@@ -254,7 +254,7 @@ internal fun DetailScreen(services: AppServices, session: Session, id: String, o
         if (item.link.startsWith("https://")) OutlinedButton(onClick = {
             runCatching { context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(item.link))) }
                 .onFailure { message("Не удалось открыть ссылку") }
-        }) { Text("Открыть документ") }
+        }) { Text(if (item.category == SERVICES_CATEGORY) "Открыть сервис" else "Открыть документ") }
         if (item.kind == Kind.DEPARTMENT) {
             DepartmentContents(services, session, item.id, navigate)
         }
