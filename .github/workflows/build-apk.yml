@@ -45,7 +45,7 @@ jobs:
           echo "CORPGUIDE_KEYSTORE=$RUNNER_TEMP/corpguide.keystore" >> "$GITHUB_ENV"
       - name: Assemble APK
         working-directory: android
-        run: bash gradlew --no-daemon :app:assembleDebug
+        run: bash gradlew --no-daemon :app:assembleDebug :app:assembleDebugAndroidTest
       - name: Verify signature
         run: |
           mkdir -p dist

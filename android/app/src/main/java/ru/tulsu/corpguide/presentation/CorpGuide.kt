@@ -1,6 +1,8 @@
 package ru.tulsu.corpguide.presentation
 
 import androidx.activity.compose.BackHandler
+import androidx.activity.compose.LocalOnBackPressedDispatcherOwner
+import androidx.activity.compose.ReportDrawn
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
@@ -134,6 +136,7 @@ private val ColorMint = androidx.compose.ui.graphics.Color(0xFFCEE7D8)
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 private fun Workspace(services: AppServices, session: Session) {
+    ReportDrawn()
     val routes = remember { mutableStateListOf<Route>(Route.Home) }
     val screenState = rememberSaveableStateHolder()
     val scope = rememberCoroutineScope()
@@ -144,6 +147,7 @@ private fun Workspace(services: AppServices, session: Session) {
     val sync by syncFlow.collectAsState(initial = SyncState())
     var retry by remember { mutableIntStateOf(0) }
     val snackbar = remember { SnackbarHostState() }
+    val backDispatcher = LocalOnBackPressedDispatcherOwner.current?.onBackPressedDispatcher
     fun open(value: Route) { routes.add(value) }
     fun back() { if (routes.size > 1) routes.removeAt(routes.lastIndex) }
     fun tab(value: Route) {
@@ -176,7 +180,7 @@ private fun Workspace(services: AppServices, session: Session) {
                     maxLines = 1, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis)
             }, navigationIcon = {
                 if (route != Route.Home) IconButton(onClick = {
-                    if (route is Route.Report) say("Сохраните черновик или закройте форму кнопкой «Закрыть»") else back()
+                    if (route is Route.Report) backDispatcher?.onBackPressed() else back()
                 }) { Icon(Icons.AutoMirrored.Filled.ArrowBack, "Назад") }
             }, actions = {
                 if (route is Route.Home || route is Route.Find || route is Route.Favorites ||
@@ -198,7 +202,8 @@ private fun Workspace(services: AppServices, session: Session) {
         }
     ) { padding ->
         Box(Modifier.fillMaxSize().padding(padding)) {
-            screenState.SaveableStateProvider(route.toString()) {
+            val screenKey = if (route is Route.Report) "feedback:${route.value.objectId}" else route.toString()
+            screenState.SaveableStateProvider(screenKey) {
                 when (route) {
                     Route.Home -> Home(session, sync, online, services.auth.settings.notices(session.scope.key),
                         { open(it) }, { refresh() }) {

@@ -67,11 +67,19 @@ internal fun AdminScreen(services: AppServices, session: Session, sync: SyncStat
     }
     var settings by remember { mutableStateOf(false) }
     val config = services.auth.settings.connection()
+    var status by remember { mutableStateOf("") }
+    LaunchedEffect(online, sync.lastAttempt) {
+        status = if (!online) "Сеть недоступна" else try {
+            services.auth.verifyRole(session, Role.ADMIN)
+            "HTTPS API v1 доступен"
+        } catch (e: Exception) { uiMessage(e) }
+    }
     Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(17.dp),
         verticalArrangement = Arrangement.spacedBy(10.dp)) {
         DotLabel(if (online) "Сеть доступна" else "Офлайн-режим", !online)
         Fact("Версия CorpGuide", BuildConfig.VERSION_NAME)
         Fact("Адрес API", config.url)
+        Fact("Состояние соединения", status.ifBlank { "Проверка…" })
         Fact("Идентификатор сервера", config.serverId)
         Fact("Версия локального кэша", if (sync.version > 0) sync.version.toString() else "Кэш не загружен")
         Fact("Последняя успешная синхронизация", displayDate(sync.lastSuccess))

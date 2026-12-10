@@ -15,7 +15,8 @@ class FeedbackRepo(private val dao: UserDataDao, private val auth: AuthService) 
 
     suspend fun draft(session: Session, item: DirectoryObject): FeedbackDraft {
         val saved = dao.draft(auth.requireActive(session).scope.key, item.id)
-        return saved?.model(item.title) ?: FeedbackDraft(item.id, item.version, item.title, "")
+        val draft = saved?.model(item.title) ?: FeedbackDraft(item.id, item.version, item.title, "")
+        return if (draft.status == DraftStatus.UNSENT) draft.copy(version = item.version, key = "") else draft
     }
 
     suspend fun drafts(session: Session) = dao.drafts(auth.requireActive(session).scope.key).map { it.model("") }

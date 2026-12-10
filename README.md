@@ -4,6 +4,12 @@ Android-прототип мобильного клиента информаци�
 
 [Скачать CorpGuide.apk](https://github.com/EnroXD1/corpguide/releases/latest/download/CorpGuide.apk) · [Сборки GitHub Actions](https://github.com/EnroXD1/corpguide/actions) · [Спецификация API](server/openapi.json) · [Программа испытаний](docs/acceptance.md)
 
+<p>
+  <img src="docs/screenshots/home.png" alt="Главный экран CorpGuide" width="230">
+  <img src="docs/screenshots/employee.png" alt="Карточка сотрудника" width="230">
+  <img src="docs/screenshots/offline.png" alt="Карточка в офлайн-режиме" width="230">
+</p>
+
 ## Запуск на телефоне
 
 Требуется Android 10 или новее. Для первого входа запустите учебный HTTPS-стенд на ноутбуке. Подойдут Python 3.10+ и OpenSSL. В Windows OpenSSL поставляется с Git for Windows.
@@ -20,7 +26,7 @@ Android-прототип мобильного клиента информаци�
 
 ## Учётные записи
 
-Общий пароль учебного стенда — `CorpGuideDemo!`. Переменная `CORPGUIDE_DEMO_PASSWORD` позволяет задать другой пароль перед запуском. Корпоративный интеграционный тест подключается к API v1 по тому же адресу и контракту.
+Общий пароль учебного стенда — `CorpGuideDemo!`. Переменная `CORPGUIDE_DEMO_PASSWORD` позволяет задать другой пароль перед запуском.
 
 | Логин | Что можно проверить |
 | --- | --- |

@@ -19,23 +19,28 @@ class SessionStore(context: Context) {
     private val preferences = context.getSharedPreferences("secure_session", Context.MODE_PRIVATE)
     private val alias = "corpguide-session-v1"
 
-    fun read(): Session? {
+    fun read(url: String): Session? {
         val encrypted = preferences.getString("ciphertext", null) ?: return null
         return try {
             val cipher = Cipher.getInstance("AES/GCM/NoPadding")
             val iv = Base64.decode(preferences.getString("iv", null), Base64.NO_WRAP)
             cipher.init(Cipher.DECRYPT_MODE, key(), GCMParameterSpec(128, iv))
-            JSONObject(cipher.doFinal(Base64.decode(encrypted, Base64.NO_WRAP)).decodeToString()).toSession()
+            val stored = JSONObject(cipher.doFinal(Base64.decode(encrypted, Base64.NO_WRAP)).decodeToString())
+            if (stored.getString("url") == url) stored.getJSONObject("session").toSession() else {
+                clear()
+                null
+            }
         } catch (_: Exception) {
             clear()
             null
         }
     }
 
-    fun save(session: Session) {
+    fun save(session: Session, url: String) {
         val cipher = Cipher.getInstance("AES/GCM/NoPadding")
         cipher.init(Cipher.ENCRYPT_MODE, key())
-        val encrypted = cipher.doFinal(session.toJson().toString().encodeToByteArray())
+        val saved = JSONObject().put("url", url).put("session", session.toJson())
+        val encrypted = cipher.doFinal(saved.toString().encodeToByteArray())
         check(preferences.edit().putString("iv", Base64.encodeToString(cipher.iv, Base64.NO_WRAP))
             .putString("ciphertext", Base64.encodeToString(encrypted, Base64.NO_WRAP)).commit())
     }

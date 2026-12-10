@@ -35,7 +35,7 @@ class AuthService(
             if (stateReady.value) return@withLock
             try {
                 val config = settings.connection()
-                val saved = store.read()
+                val saved = store.read(config.url)
                 if (saved != null && saved.valid() && saved.scope.serverId == config.serverId) {
                     publish(saved)
                 } else if (saved != null) {
@@ -58,22 +58,19 @@ class AuthService(
             validate(session, checked)
             prepareScope(session.scope)
             settings.activate(checked)
-            store.save(session)
+            store.save(session, checked.url)
             publish(session)
         }
     }
 
-    suspend fun logout() {
-        val previous = withContext(Dispatchers.IO) {
-            mutex.withLock {
-                val old = current.value
-                val config = settings.connection()
-                publish(null)
-                store.clear()
-                old?.let { it to config }
-            }
+    suspend fun logout() = withContext(Dispatchers.IO) {
+        mutex.withLock {
+            val old = current.value
+            val config = settings.connection()
+            store.clear()
+            publish(null)
+            if (old != null) workers.launch { revoke(old, config) }
         }
-        if (previous != null) revoke(previous.first, previous.second)
     }
 
     suspend fun invalidate(session: Session) = withContext(Dispatchers.IO) {
@@ -121,16 +118,15 @@ class AuthService(
         val old = current.value
         if (old != null) verifyRole(old, Role.ADMIN)
         val checked = ApiClient(ApiClient.candidate(value)).probe()
-        val previous = mutex.withLock {
+        mutex.withLock {
             if (current.value?.token != old?.token) throw ApiFailure("SESSION_CHANGED", "Сессия изменилась")
             val config = settings.connection()
-            if (checked == config) return@withLock null
+            if (checked == config) return@withLock
             settings.activate(checked)
-            publish(null)
             store.clear()
-            old?.let { it to config }
+            publish(null)
+            if (old != null) workers.launch { revoke(old, config) }
         }
-        previous?.let { revoke(it.first, it.second) }
         checked
     }
 

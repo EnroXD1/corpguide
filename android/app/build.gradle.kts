@@ -15,6 +15,7 @@ android {
         targetSdk = 35
         versionCode = 1
         versionName = "1.0.0"
+        testInstrumentationRunner = "ru.tulsu.corpguide.acceptance.DirectoryAcceptance"
     }
 
     providers.environmentVariable("CORPGUIDE_KEYSTORE").orNull?.let { path ->
@@ -45,4 +46,5 @@ dependencies {
     implementation("androidx.room:room-ktx:2.7.2")
     kapt("androidx.room:room-compiler:2.7.2")
     implementation("androidx.work:work-runtime-ktx:2.10.2")
+    androidTestImplementation("androidx.core:core-ktx:1.13.1")
 }
