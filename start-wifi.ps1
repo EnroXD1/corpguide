@@ -71,6 +71,17 @@ try {
         Select-Object -First 1
     if ($listener) { throw "Порт $port на адресе $ip уже занят." }
 
+    $savedPassword = [Microsoft.Win32.Registry]::GetValue('HKEY_CURRENT_USER\Software\CorpGuide', 'DemoPassword', $null)
+    if ($null -ne $savedPassword) {
+        try {
+            Import-Module (Join-Path $PSHOME 'Modules\Microsoft.PowerShell.Security\Microsoft.PowerShell.Security.psd1')
+            $secret = ConvertTo-SecureString -String $savedPassword
+            $env:CORPGUIDE_DEMO_PASSWORD = [System.Net.NetworkCredential]::new('', $secret).Password
+        } catch {
+            throw 'Не удалось прочитать сохранённый пароль. Задайте его заново через Set-CorpGuide-Password.cmd.'
+        }
+    }
+
     if ($AllowFirewall) {
         $arguments = @('-NoProfile', '-ExecutionPolicy', 'RemoteSigned', '-File', ('"{0}"' -f $PSCommandPath),
             '-LanIP', $ip, '-FirewallOnly')
