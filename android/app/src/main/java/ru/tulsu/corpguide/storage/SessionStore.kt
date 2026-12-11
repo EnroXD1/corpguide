@@ -4,9 +4,12 @@ import android.content.Context
 import android.security.keystore.KeyGenParameterSpec
 import android.security.keystore.KeyProperties
 import android.util.Base64
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.asStateFlow
 import org.json.JSONObject
 import ru.tulsu.corpguide.domain.ConnectionConfig
 import ru.tulsu.corpguide.domain.Session
+import ru.tulsu.corpguide.domain.ThemeMode
 import ru.tulsu.corpguide.integration.toJson
 import ru.tulsu.corpguide.integration.toSession
 import java.security.KeyStore
@@ -61,6 +64,17 @@ class SessionStore(context: Context) {
 
 class SettingsRepo(context: Context) {
     private val preferences = context.getSharedPreferences("preferences", Context.MODE_PRIVATE)
+    private val themeMode = MutableStateFlow(
+        preferences.getString("theme", null)?.let { saved ->
+            ThemeMode.entries.firstOrNull { it.name == saved }
+        } ?: ThemeMode.SYSTEM
+    )
+    val theme = themeMode.asStateFlow()
+
+    fun setTheme(theme: ThemeMode) {
+        preferences.edit().putString("theme", theme.name).apply()
+        themeMode.value = theme
+    }
 
     fun connection() = ConnectionConfig(
         preferences.getString("url", "https://127.0.0.1:8443").orEmpty(),

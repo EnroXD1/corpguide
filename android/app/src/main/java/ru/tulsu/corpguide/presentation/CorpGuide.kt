@@ -53,7 +53,7 @@ internal sealed interface Route {
 fun CorpGuide(services: AppServices) {
     val session by services.auth.session.collectAsState()
     val ready by services.auth.ready.collectAsState()
-    Surface(Modifier.fillMaxSize(), color = Paper) {
+    Surface(Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) {
         val active = session
         when {
             !ready -> Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) { GuideMark() }
@@ -97,13 +97,13 @@ private fun Login(services: AppServices) {
             GuideMark()
             Text("CorpGuide", style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
         }
-        Surface(color = Deep, shape = CardShape) {
+        Surface(color = HeroBackground, shape = CardShape, contentColor = HeroForeground) {
             Box(Modifier.fillMaxWidth()) {
                 HeroRings(Modifier.matchParentSize())
                 Column(Modifier.padding(21.dp), verticalArrangement = Arrangement.spacedBy(9.dp)) {
-                    Text("Компания «Север»", color = ColorMint, style = MaterialTheme.typography.labelLarge)
-                    Text("Корпоративный\nсправочник", style = serif.copy(fontSize = 34.sp, lineHeight = 38.sp), color = White)
-                    Text("Люди, подразделения и рабочие материалы", color = ColorMint,
+                    Text("Компания «Север»", color = HeroMuted, style = MaterialTheme.typography.labelLarge)
+                    Text("Корпоративный\nсправочник", style = serif.copy(fontSize = 34.sp, lineHeight = 38.sp))
+                    Text("Люди, подразделения и рабочие материалы", color = HeroMuted,
                         style = MaterialTheme.typography.bodyMedium)
                 }
             }
@@ -131,8 +131,6 @@ private fun Login(services: AppServices) {
         configuring = false
     }
 }
-
-private val ColorMint = androidx.compose.ui.graphics.Color(0xFFCEE7D8)
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -171,9 +169,10 @@ private fun Workspace(services: AppServices, session: Session) {
     val screenHandlesBack = route is Route.Report || route is Route.CardEditor
     BackHandler(routes.size > 1 && !screenHandlesBack) { back() }
     val topLevel = route in listOf(Route.Home, Route.Favorites, Route.Profile) || route is Route.Find && routes.size == 2
-    Scaffold(containerColor = Paper, snackbarHost = { SnackbarHost(snackbar) },
+    val colors = MaterialTheme.colorScheme
+    Scaffold(containerColor = colors.background, snackbarHost = { SnackbarHost(snackbar) },
         topBar = {
-            TopAppBar(colors = TopAppBarDefaults.topAppBarColors(containerColor = Paper), title = {
+            TopAppBar(colors = TopAppBarDefaults.topAppBarColors(containerColor = colors.background), title = {
                 if (route == Route.Home) Row(verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.spacedBy(9.dp)) {
                     GuideMark()
@@ -192,13 +191,15 @@ private fun Workspace(services: AppServices, session: Session) {
                 }
             })
         }, bottomBar = {
-            if (topLevel) NavigationBar(containerColor = White, tonalElevation = 0.dp) {
+            if (topLevel) NavigationBar(containerColor = colors.surface, tonalElevation = 0.dp) {
                 listOf(Triple(Route.Home, Icons.Default.Home, "Главная"), Triple(Route.Find(), Icons.Default.Search, "Поиск"),
                     Triple(Route.Favorites, Icons.Default.Star, "Избранное"), Triple(Route.Profile, Icons.Default.Person, "Профиль"))
                     .forEach { (target, icon, title) ->
                         val selected = if (target is Route.Find) route is Route.Find else target == route
                         NavigationBarItem(selected = selected, onClick = { tab(target) }, icon = { Icon(icon, null) },
-                            label = { Text(title, fontSize = 11.sp) }, colors = NavigationBarItemDefaults.colors(indicatorColor = Mint))
+                            label = { Text(title, fontSize = 11.sp) },
+                            colors = NavigationBarItemDefaults.colors(indicatorColor = colors.primaryContainer,
+                                selectedIconColor = colors.onPrimaryContainer, selectedTextColor = colors.onSurface))
                     }
             }
         }
@@ -259,23 +260,24 @@ private fun routeTitle(route: Route): String = when (route) {
 @Composable
 private fun Home(session: Session, sync: SyncState, online: Boolean, notices: Boolean,
                  navigate: (Route) -> Unit, refresh: () -> Unit, dismissNotice: () -> Unit) {
+    val colors = MaterialTheme.colorScheme
     Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = 18.dp)
         .padding(top = 4.dp, bottom = 17.dp), verticalArrangement = Arrangement.spacedBy(13.dp)) {
-        Surface(color = Deep, shape = CardShape) {
+        Surface(color = HeroBackground, shape = CardShape, contentColor = HeroForeground) {
             Box(Modifier.fillMaxWidth()) {
                 HeroRings(Modifier.matchParentSize())
                 Column(Modifier.padding(horizontal = 19.dp, vertical = 17.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    Text("Компания «Север»", style = MaterialTheme.typography.labelLarge, color = ColorMint)
-                    Text("Справочник", style = serif, color = White)
-                    DotLabel(if (online) "Сеть доступна" else "Офлайн-режим", !online, dark = true)
+                    Text("Компания «Север»", style = MaterialTheme.typography.labelLarge, color = HeroMuted)
+                    Text("Справочник", style = serif)
+                    DotLabel(if (online) "Сеть доступна" else "Офлайн-режим", !online, onHero = true)
                 }
             }
         }
-        Surface(Modifier.fillMaxWidth().clickable { navigate(Route.Find()) }, color = White, shape = RoundedCornerShape(17.dp),
-            border = androidx.compose.foundation.BorderStroke(1.dp, Line)) {
+        Surface(Modifier.fillMaxWidth().clickable { navigate(Route.Find()) }, color = colors.surface, shape = RoundedCornerShape(17.dp),
+            border = androidx.compose.foundation.BorderStroke(1.dp, colors.outlineVariant)) {
             Row(Modifier.padding(14.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                Icon(Icons.Default.Search, null, tint = Green)
-                Text("Имя, подразделение или материал", color = Subtle)
+                Icon(Icons.Default.Search, null, tint = colors.primary)
+                Text("Имя, подразделение или материал", color = colors.onSurfaceVariant)
             }
         }
         if (!online || sync.result.isNotBlank() && sync.result != "Успешно") {
@@ -289,7 +291,7 @@ private fun Home(session: Session, sync: SyncState, online: Boolean, notices: Bo
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                 row.forEach { kind ->
                     Surface(Modifier.weight(1f).clickable { navigate(Route.Find(SearchQuery(kind = kind), kind.title)) },
-                        shape = RoundedCornerShape(17.dp), color = White) {
+                        shape = RoundedCornerShape(17.dp), color = colors.surface) {
                         Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(7.dp)) {
                             IconTile(kindIcon(kind), fill = kindColor(kind), size = 34)
                             Text(kind.title, fontWeight = FontWeight.SemiBold, style = MaterialTheme.typography.titleSmall)
@@ -302,8 +304,9 @@ private fun Home(session: Session, sync: SyncState, online: Boolean, notices: Bo
             ActionRow("Моё подразделение", "Состав команды и контакты", Icons.Default.AccountBox,
                 { navigate(Route.Detail(session.departmentId)) })
         }
-        ActionRow("Избранное", "Сохранённые карточки и материалы", Icons.Default.Star, { navigate(Route.Favorites) }, Gold)
-        Text("Последнее обновление · ${displayDate(sync.lastSuccess)}", style = MaterialTheme.typography.bodySmall, color = Subtle)
+        ActionRow("Избранное", "Сохранённые карточки и материалы", Icons.Default.Star, { navigate(Route.Favorites) }, warningSurface())
+        Text("Последнее обновление · ${displayDate(sync.lastSuccess)}", style = MaterialTheme.typography.bodySmall,
+            color = colors.onSurfaceVariant)
     }
 }
 

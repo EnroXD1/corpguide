@@ -208,6 +208,7 @@ internal fun DetailScreen(services: AppServices, session: Session, id: String, o
     val isOffline = view?.offline == true
     if (isOffline) ExpireList(true, listOf(item)) { reload++ }
 
+    val colors = MaterialTheme.colorScheme
     val context = LocalContext.current
     fun dial(scheme: String, value: String, action: String) {
         runCatching { context.startActivity(Intent(action, Uri.parse("$scheme:$value"))) }
@@ -216,12 +217,12 @@ internal fun DetailScreen(services: AppServices, session: Session, id: String, o
 
     Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = 17.dp, vertical = 7.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp)) {
-        Surface(color = kindColor(item.kind), shape = CardShape) {
+        Surface(color = kindColor(item.kind), shape = CardShape, contentColor = colors.onSurface) {
             Column(Modifier.fillMaxWidth().padding(19.dp), verticalArrangement = Arrangement.spacedBy(7.dp)) {
-                IconTile(kindIcon(item.kind), fill = White)
-                Text(item.category.ifBlank { item.kind.title }, style = MaterialTheme.typography.labelLarge, color = Green)
+                IconTile(kindIcon(item.kind), fill = colors.surface)
+                Text(item.category.ifBlank { item.kind.title }, style = MaterialTheme.typography.labelLarge, color = colors.primary)
                 Text(item.title, style = serif.copy(fontSize = 31.sp, lineHeight = 35.sp))
-                if (item.summary.isNotBlank()) Text(item.summary, color = Subtle)
+                if (item.summary.isNotBlank()) Text(item.summary, color = colors.onSurfaceVariant)
                 if (item.kind == Kind.EMPLOYEE && !item.active) DotLabel("Неактивный сотрудник", warning = true)
                 if (item.kind == Kind.EMPLOYEE && item.workStatus != WorkStatus.UNSPECIFIED) {
                     DotLabel(item.workStatus.title, warning = item.workStatus != WorkStatus.WORKING)
@@ -247,7 +248,7 @@ internal fun DetailScreen(services: AppServices, session: Session, id: String, o
         if (item.parentId.isNotBlank()) Related(services, session, item.parentId, "Вышестоящее подразделение", navigate)
         if (item.leaderId.isNotBlank()) Related(services, session, item.leaderId,
             if (item.kind == Kind.LOCATION) "Контактное лицо" else "Руководитель", navigate)
-        if (item.body.isNotBlank()) Surface(shape = CardShape, color = White) {
+        if (item.body.isNotBlank()) Surface(shape = CardShape, color = colors.surface) {
             Text(item.body, Modifier.fillMaxWidth().padding(17.dp), style = MaterialTheme.typography.bodyLarge,
                 lineHeight = 25.sp)
         }
@@ -309,14 +310,15 @@ private fun DepartmentContents(services: AppServices, session: Session, id: Stri
             navigate(Route.Find(SearchQuery(kind = Kind.EMPLOYEE, department = id), "Состав подразделения"))
         }) { Text("Весь состав") }
     }
-    if (loadError.isNotBlank()) Text(loadError, color = Subtle)
+    if (loadError.isNotBlank()) Text(loadError, color = MaterialTheme.colorScheme.onSurfaceVariant)
 }
 
 @Composable
 internal fun Fact(label: String, value: String) {
-    Surface(shape = RoundedCornerShape(15.dp), color = White) {
+    val colors = MaterialTheme.colorScheme
+    Surface(shape = RoundedCornerShape(15.dp), color = colors.surface) {
         Column(Modifier.fillMaxWidth().padding(13.dp), verticalArrangement = Arrangement.spacedBy(3.dp)) {
-            Text(label, color = Subtle, style = MaterialTheme.typography.labelLarge)
+            Text(label, color = colors.onSurfaceVariant, style = MaterialTheme.typography.labelLarge)
             Text(value, fontWeight = FontWeight.Medium, style = MaterialTheme.typography.bodyLarge)
         }
     }

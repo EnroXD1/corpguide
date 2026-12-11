@@ -5,6 +5,8 @@ import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.selection.selectable
+import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.*
@@ -12,6 +14,7 @@ import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.semantics.Role as SemanticsRole
 import androidx.compose.ui.unit.dp
 import kotlinx.coroutines.launch
 import ru.tulsu.corpguide.AppServices
@@ -20,6 +23,9 @@ import ru.tulsu.corpguide.domain.*
 
 @Composable
 internal fun Profile(services: AppServices, session: Session, navigate: (Route) -> Unit, message: (String) -> Unit) {
+    val settings = services.auth.settings
+    val theme by settings.theme.collectAsState()
+    var choosingTheme by remember { mutableStateOf(false) }
     var notices by remember { mutableStateOf(services.auth.settings.notices(session.scope.key)) }
     var leave by remember { mutableStateOf(false) }
     val coroutine = rememberCoroutineScope()
@@ -37,7 +43,8 @@ internal fun Profile(services: AppServices, session: Session, navigate: (Route) 
             { navigate(Route.Inbox) })
         if (Role.ADMIN in session.roles) ActionRow("Диагностика", "Версия приложения, соединение и настройки API",
             Icons.Default.Settings, { navigate(Route.Admin) })
-        Surface(shape = CardShape, color = White) {
+        ActionRow("Тема оформления", theme.title, Icons.Default.Settings, { choosingTheme = true })
+        Surface(shape = CardShape, color = MaterialTheme.colorScheme.surface) {
             Row(Modifier.fillMaxWidth().padding(13.dp), verticalAlignment = Alignment.CenterVertically) {
                 Text("Уведомления об обновлении справочника", Modifier.weight(1f).padding(end = 8.dp))
                 Switch(notices, {
@@ -48,6 +55,26 @@ internal fun Profile(services: AppServices, session: Session, navigate: (Route) 
         }
         OutlinedButton(modifier = Modifier.fillMaxWidth(), onClick = { leave = true }) { Text("Выйти из справочника") }
     }
+    if (choosingTheme) AlertDialog(
+        onDismissRequest = { choosingTheme = false },
+        title = { Text("Тема оформления") },
+        text = {
+            Column(Modifier.selectableGroup()) {
+                ThemeMode.entries.forEach { mode ->
+                    Row(Modifier.fillMaxWidth().heightIn(min = 48.dp).selectable(
+                        selected = mode == theme, role = SemanticsRole.RadioButton, onClick = {
+                            settings.setTheme(mode)
+                            choosingTheme = false
+                        }), verticalAlignment = Alignment.CenterVertically) {
+                        RadioButton(selected = mode == theme, onClick = null)
+                        Spacer(Modifier.width(10.dp))
+                        Text(mode.title)
+                    }
+                }
+            }
+        },
+        confirmButton = { TextButton(onClick = { choosingTheme = false }) { Text("Закрыть") } },
+    )
     if (leave) AlertDialog(onDismissRequest = { leave = false }, title = { Text("Завершить сессию?") },
         text = { Text("Для доступа к справочнику потребуется повторный вход.") }, confirmButton = {
             Button(onClick = {

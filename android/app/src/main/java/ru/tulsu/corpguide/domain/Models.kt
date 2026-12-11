@@ -25,6 +25,10 @@ data class Session(
 
 data class ConnectionConfig(val url: String, val serverId: String = "")
 
+enum class ThemeMode(val title: String) {
+    SYSTEM("Как в системе"), LIGHT("Светлая"), DARK("Тёмная")
+}
+
 enum class Kind(val title: String) {
     EMPLOYEE("Сотрудники"), DEPARTMENT("Подразделения"), MATERIAL("Материалы"),
     LOCATION("Локации")

@@ -1,0 +1,4 @@
+<resources>
+    <color name="guide_window_background">#101B18</color>
+    <bool name="guide_dark_system_icons">false</bool>
+</resources>

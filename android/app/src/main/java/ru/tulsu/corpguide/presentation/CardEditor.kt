@@ -134,7 +134,7 @@ internal fun CardEditor(services: AppServices, session: Session, route: Route.Ca
             if (kind == Kind.DEPARTMENT || kind == Kind.LOCATION) {
                 val label = if (kind == Kind.DEPARTMENT) "Руководитель" else "Контактное лицо"
                 Column(Modifier.fillMaxWidth()) {
-                    Text(label, style = MaterialTheme.typography.labelLarge, color = Subtle)
+                    Text(label, style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.onSurfaceVariant)
                     OutlinedButton(onClick = { selectingContact = true }, enabled = editable && online,
                         modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp)) {
                         Text(contactTitle.ifBlank { "Выбрать сотрудника" })
@@ -208,7 +208,7 @@ private fun CardChoice(label: String, value: String, choices: List<Pair<String, 
                        enabled: Boolean, choose: (String) -> Unit) {
     var expanded by remember { mutableStateOf(false) }
     Column(Modifier.fillMaxWidth()) {
-        Text(label, style = MaterialTheme.typography.labelLarge, color = Subtle)
+        Text(label, style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.onSurfaceVariant)
         OutlinedButton(onClick = { expanded = true }, enabled = enabled && choices.isNotEmpty(),
             modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp)) {
             Text(value.ifBlank { "Выбрать" })
